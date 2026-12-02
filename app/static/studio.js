@@ -72,21 +72,42 @@ function stGallery() {
   const m = brandOf(studio.brand);
   const fmt = d => m.formaty[d.format]?.nazwa || '';
   const mine = studio.designs.filter(d => d.brand === studio.brand);
-  const card = (thumb, title, sub, attrs, extra = '') => `<div class="st-card" ${attrs}>
-      <div class="st-thumb"><img src="${esc(thumb)}" alt="" loading="lazy"></div>
+  // marka z pliku nie ma gotowych miniatur – podgląd rysujemy jej szablonem (stPodglady po wstawieniu widoku)
+  const zSzablonu = studio.brand.startsWith('k-');
+  studio.podglady = [];
+  const prev = p => { studio.podglady.push(p); return ` data-prev="${studio.podglady.length - 1}"`; };
+  const card = (thumb, title, sub, attrs, extra = '', p = null) => `<div class="st-card" ${attrs}>
+      ${p && zSzablonu ? `<div class="st-thumb"${prev(p)}></div>` : `<div class="st-thumb"><img src="${esc(thumb)}" alt="" loading="lazy"></div>`}
       <div class="st-cap"><b>${esc(title)}</b><span>${esc(sub)}</span></div>${extra}</div>`;
-  return `<div class="studio st-in">
+  const html = `<div class="studio st-in">
     <div class="st-head"><p class="muted">Projekty w systemie identyfikacji ${esc(m.nazwa)}. Gotową grafikę dodasz do istniejącej albo nowej treści w planie. Widzi je tylko zespół agencji.</p>
       <span class="grow"></span>${m.kreator ? '<button class="btn" data-sa="new-wl" title="Format wybierasz Ty, resztę układasz od zera z materiałów systemu">✎ Własny układ</button>' : ''}<button class="btn primary" data-sa="new">＋ Nowa grafika</button></div>
     <h2 class="st-h2">Twoje projekty</h2>
     ${mine.length ? `<div class="st-grid">${mine.map(d => card(d.thumb || m.podgladPrzykladu('t10'), d.name || 'Bez nazwy', `${fmt(d)} · ${fmtTs(d.updatedAt)}`,
-      `data-sa="open" data-id="${esc(d.id)}"`, `<button class="st-del" data-sa="del" data-id="${esc(d.id)}" title="Usuń projekt">✕</button>`)).join('')}</div>`
+      `data-sa="open" data-id="${esc(d.id)}"`, `<button class="st-del" data-sa="del" data-id="${esc(d.id)}" title="Usuń projekt">✕</button>`, d.thumb ? null : d)).join('')}</div>`
       : '<div class="st-none muted">Nie masz jeszcze zapisanych projektów. Zacznij od nowej grafiki albo od gotowego projektu poniżej.</div>'}
     ${stWzorce(m)}
     ${m.przyklady.zbiory.map((z, zi) => `<h2 class="st-h2">${esc(z.nazwa)}</h2>
       <div class="st-grid">${z.projekty.map((p, i) => card(m.podgladPrzykladu(p.id), p.nazwa, `${fmt(p)}${p.typ ? ' · ' + (m.nazwyTypow[p.typ] || '') : ''}`,
-        `data-sa="example" data-z="${zi}" data-i="${i}" title="Otwórz jako nowy projekt"`)).join('')}</div>`).join('')}
+        `data-sa="example" data-z="${zi}" data-i="${i}" title="Otwórz jako nowy projekt"`, '', p)).join('')}</div>`).join('')}
   </div>`;
+  if (studio.podglady.length) setTimeout(stPodglady);
+  return html;
+}
+
+// Miniatura = pomniejszona ramka z tym samym szablonem co edytor (tekst, tło, zdjęcie, logo)
+function stPodglady() {
+  const m = brandOf(studio.brand); if (!m?.szablon) return;
+  document.querySelectorAll('.st-thumb[data-prev]').forEach(box => {
+    const p = studio.podglady[+box.dataset.prev]; if (!p || box.querySelector('iframe')) return;
+    const f = m.formaty[p.format] || m.formaty.post;
+    const fr = document.createElement('iframe');
+    fr.className = 'st-mini'; fr.width = f.w; fr.height = f.h; fr.tabIndex = -1; fr.setAttribute('scrolling', 'no'); fr.setAttribute('aria-hidden', 'true');
+    fr.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${m.fonty}" crossorigin="anonymous"><style>${m.css}html,body{margin:0;overflow:hidden}</style></head><body>${m.szablon({ ...p, brand: m.id })}</body></html>`;
+    const fit = () => { const s = Math.min(box.clientWidth / f.w, box.clientHeight / f.h); fr.style.transform = `translate(${(box.clientWidth - f.w * s) / 2}px,${(box.clientHeight - f.h * s) / 2}px) scale(${s})`; };
+    box.appendChild(fr); fit();
+    new ResizeObserver(fit).observe(box);
+  });
 }
 
 // Wzorce systemu: gotowe PNG z paczki klienta (podgląd i pobranie) + „Zrób podobną” w pasującym szablonie
