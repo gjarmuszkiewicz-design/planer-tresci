@@ -292,7 +292,7 @@ function viewSide(r) {
     <div class="foot">
       ${isClient() ? '' : `<button class="hi" data-act="import-xlsx">⤒ Importuj plan z Excela</button>
       <button data-act="new-client">＋ Dodaj klienta</button>`}
-      ${me?.role === 'admin' ? '<button data-act="team">👥 Zespół</button>' : ''}
+      ${me?.role === 'admin' ? '<button data-act="team">👥 Zespół i klienci</button>' : ''}
       <div class="me"><span class="av" style="width:34px;height:34px;font-size:14px;background:#5b3fb0">${esc(initials(me?.name))}</span>
         <span class="who" title="${esc(me?.email)}"><b>${esc(me?.name || '')}</b><span>${me?.role === 'admin' ? 'Administrator' : isClient() ? 'Konto klienta' : 'Zespół'}</span></span>
         <button data-act="password" title="Zmień hasło">🔑</button><a href="/logout" title="Wyloguj się">⎋</a></div>
@@ -895,7 +895,7 @@ function viewProfile(c) {
     </div></div>
     <div class="card" style="grid-column:1/-1"><div class="card-h"><h3>Filary komunikacji</h3><span class="small muted">· podpowiadane w edytorze, kolor widać w planie i kalendarzu</span><span class="grow"></span><button class="btn sm" data-act="pl-add">＋ Dodaj filar</button></div>
       <div class="card-b">${pillars || '<div class="small muted">Brak filarów. Dodaj je ręcznie albo zaimportuj z arkusza „Opis filarów”.</div>'}
-      <div class="row" style="margin-top:10px"><span class="small muted">Zmiany zapisują się automatycznie.</span><span class="grow"></span>${isClient() ? '' : `<button class="btn sm bad" data-act="del-client" data-id="${c.id}">Usuń klienta</button>`}</div></div></div>
+      <div class="row" style="margin-top:10px"><span class="small muted">Zmiany zapisują się automatycznie.</span><span class="grow"></span>${me?.role === 'admin' ? `<button class="btn sm bad" data-act="del-client" data-id="${c.id}">Usuń klienta</button>` : ''}</div></div></div>
   </div>`;
 }
 
@@ -2038,9 +2038,8 @@ document.addEventListener('click', async e => {
     case 'share': openShareModal(clientById(id)); break;
     case 'copy-link': { const i = $('#shareUrl'); i.select(); try { await navigator.clipboard.writeText(i.value); } catch { document.execCommand('copy'); } toast('Link skopiowany'); break; }
     case 'regen-token': { if (!confirm('Stary link przestanie działać. Kontynuować?')) return; const c = clientById(id); c.token = newToken(); save(true); openShareModal(c); break; }
-    case 'del-client': { const c = clientById(id); if (!confirm(`Usunąć klienta „${c.name}” i wszystkie jego treści (${postsOf(id).length})? Tej operacji nie można cofnąć.`)) return;
-      state.posts = state.posts.filter(p => p.clientId !== id); state.clients = state.clients.filter(x => x.id !== id);
-      Object.keys(state.months).forEach(k => { if (k.startsWith(id + '|')) delete state.months[k]; }); save(true); location.hash = '#/'; break; }
+    case 'del-client': openDeleteClient(id); break;
+    case 'del-client-ok': deleteClient(id); break;
     case 'client-avatar': { const c = clientById(r.id); const [f] = await pickFiles('image/*,.svg,.jfif,.webp,.avif', false); setClientAvatar(c, f); break; }
     case 'client-avatar-rm': { const c = clientById(r.id); c.avatar = ''; save(true); render(); break; }
     case 'pl-add': { const c = clientById(r.id); c.pillars.push({ id: uid(), name: `Filar ${c.pillars.length + 1}`, color: PILLAR_COLORS[c.pillars.length % PILLAR_COLORS.length], goal: '', audience: '', desc: '', what: '', examples: '', avoid: '', tips: '' }); save(); render(); break; }
@@ -2302,7 +2301,11 @@ async function openTeam() {
   let users;
   try { users = await api('GET', '/api/users'); } catch (e) { return toast(e.message, 5000); }
   const kl = id => clientById(id)?.name || 'usunięty klient';
-  modal(`<div class="modal-h"><h2 style="font-size:18px">Zespół i konta klientów</h2><div class="small muted" style="margin-top:4px">Konta osób z agencji oraz konta klientów. Konto klienta loguje się w tym panelu i widzi tylko swoją firmę: plan, kalendarz, profil i Grafiki – bez notatek wewnętrznych, linków zespołu i asystenta AI. Klient może też korzystać z samego linku do planu, bez konta.</div></div>
+  const kont = id => users.filter(u => u.role === 'client' && u.clientId === id).length;
+  const klienci = state.clients.map(c => `<div class="team-row">${avatar(c, 30)}
+        <div class="grow" style="min-width:0"><div style="font-weight:600">${esc(c.name)}</div><div class="small muted">${postsOf(c.id).length} treści${kont(c.id) ? ` · kont klienta: ${kont(c.id)}` : ''}</div></div>
+        <a class="btn sm" href="#/k/${esc(c.id)}/plan" data-act="close-modal">Otwórz</a><button class="btn sm bad" data-act="del-client" data-id="${esc(c.id)}">Usuń</button></div>`).join('');
+  modal(`<div class="modal-h"><h2 style="font-size:18px">Zespół, konta klientów i klienci</h2><div class="small muted" style="margin-top:4px">Konta osób z agencji oraz konta klientów. Konto klienta loguje się w tym panelu i widzi tylko swoją firmę: plan, kalendarz, profil i Grafiki – bez notatek wewnętrznych, linków zespołu i asystenta AI. Klient może też korzystać z samego linku do planu, bez konta.</div></div>
     <div class="modal-b">
       <div class="team">${users.map(u => `<div class="team-row ${u.active ? '' : 'off'}">
         <span class="av" style="width:30px;height:30px;font-size:12px;background:${u.active ? '#4f46e5' : '#9ca3af'}">${esc(initials(u.name))}</span>
@@ -2313,9 +2316,53 @@ async function openTeam() {
       <div class="two"><div class="field"><label>Imię i nazwisko</label><input class="input" id="nuName"></div><div class="field"><label>E-mail</label><input class="input" id="nuEmail" type="email"></div></div>
       <div class="two"><div class="field"><label>Hasło startowe <span class="hint">min. 8 znaków – przekaż je tej osobie</span></label><input class="input" id="nuPass" value="${esc(randomPassword())}"></div>
         <div class="field"><label>Rola</label><select class="select" id="nuRole"><option value="member">Członek zespołu</option><option value="admin">Administrator (zarządza zespołem)</option><option value="client">Konto klienta (widzi tylko swoją firmę)</option></select></div></div>
-      <div class="field" id="nuClientF" hidden><label>Klient <span class="hint">· to konto zobaczy tylko tego klienta</span></label><select class="select" id="nuClient">${state.clients.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="field" id="nuClientF" style="display:none"><label>Klient <span class="hint">· to konto zobaczy tylko tego klienta</span></label><select class="select" id="nuClient">${state.clients.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
+    </div>
+      <div class="sec" style="margin-top:22px">Klienci <span class="small muted" style="font-weight:400">· usunięcie klienta może wykonać tylko administrator</span></div>
+      <div class="team">${klienci || '<div class="small muted">Brak klientów</div>'}</div>
     </div>
     <div class="modal-f"><button class="btn" data-act="close-modal">Zamknij</button><button class="btn primary" data-act="user-add">Dodaj osobę</button></div>`);
+}
+
+/* ================= usuwanie klienta (tylko administrator) ================= */
+function openDeleteClient(id) {
+  const c = clientById(id); if (!c) return;
+  const n = postsOf(id).length, mies = Object.keys(state.months).filter(k => k.startsWith(id + '|')).length;
+  modal(`<div class="modal-h"><h2 style="font-size:18px">Usuń klienta „${esc(c.name)}”</h2></div>
+    <div class="modal-b">
+      <p style="margin-top:0">Na stałe zostaną usunięte:</p>
+      <ul class="small" style="margin:0 0 12px;padding-left:18px;line-height:1.7"><li><b>${n} treści</b> razem z komentarzami i akceptacjami</li><li>plany miesięcy (${mies}) i uwagi do planu</li>
+        <li>powiadomienia od tego klienta</li><li>projekty w module Grafiki z systemu klienta</li><li>link dla klienta przestanie działać, a konta klienta tej firmy zostaną wyłączone</li></ul>
+      <p class="small" style="color:var(--bad)"><b>Tej operacji nie można cofnąć.</b> Wgrane pliki (zdjęcia, PDF) zostają w bazie.</p>
+      <button class="btn sm" data-act="xlsx" data-id="${esc(c.id)}">⤓ Najpierw pobierz plan (Excel)</button>
+      <div class="field" style="margin-top:14px"><label>Wpisz nazwę klienta, aby potwierdzić</label><input class="input" id="dcName" autocomplete="off" placeholder="${esc(c.name)}"></div>
+    </div>
+    <div class="modal-f"><button class="btn" data-act="close-modal">Anuluj</button><button class="btn bad" id="dcOk" data-act="del-client-ok" data-id="${esc(c.id)}" disabled>Usuń klienta na stałe</button></div>`);
+  setTimeout(() => $('#dcName')?.focus(), 30);
+}
+document.addEventListener('input', e => {
+  if (e.target.id !== 'dcName') return;
+  const b = $('#dcOk'), c = b && clientById(b.dataset.id);
+  if (c) b.disabled = e.target.value.trim() !== c.name.trim();
+});
+async function deleteClient(id) {
+  const c = clientById(id), b = $('#dcOk');
+  if (!c || !b || b.disabled || $('#dcName')?.value.trim() !== c.name.trim()) return;
+  b.disabled = true; b.textContent = 'Usuwam…';
+  try {
+    await flush();
+    const r = await api('DELETE', `/api/clients/${encodeURIComponent(id)}`);
+    state.posts = state.posts.filter(p => p.clientId !== id);
+    state.clients = state.clients.filter(x => x.id !== id);
+    Object.keys(state.months).forEach(k => { if (k.startsWith(id + '|')) delete state.months[k]; });
+    if (studio.designs) studio.designs = studio.designs.filter(d => d.brand !== 'k-' + id);
+    snapshotAll(); closeModal();
+    if (location.hash === '#/' || location.hash === '') render(); else location.hash = '#/';
+    toast(`Usunięto klienta „${c.name}” (${r.posts} treści${r.designs ? `, grafik: ${r.designs}` : ''}${r.accounts ? `, wyłączone konta klienta: ${r.accounts}` : ''}).`, 6000);
+  } catch (e) {
+    toast(e.message, 6000);
+    b.disabled = false; b.textContent = 'Usuń klienta na stałe';
+  }
 }
 function randomPassword() {
   const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -2360,4 +2407,4 @@ async function savePassword() {
   }
 })();
 // rola „Konto klienta” w oknie Zespół: wybór klienta, którego to konto zobaczy
-document.addEventListener('change', e => { if (e.target.id === 'nuRole') $('#nuClientF').hidden = e.target.value !== 'client'; });
+document.addEventListener('change', e => { if (e.target.id === 'nuRole') $('#nuClientF').style.display = e.target.value === 'client' ? '' : 'none'; });

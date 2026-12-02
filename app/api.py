@@ -158,8 +158,8 @@ def sync(body: SyncBody, user: User = Depends(current_user), db: Session = Depen
             raise HTTPException(403, "To konto ma dostęp tylko do swojego klienta.")
         return cid
 
-    if scope is not None and body.deleteClients:
-        raise HTTPException(403, "Konto klienta nie może usuwać klientów.")
+    if body.deleteClients and user.role != "admin":
+        raise HTTPException(403, "Klienta może usunąć tylko administrator.")
 
     for c in body.clients:
         cid = own(_check_id(c.get("id"), "identyfikator klienta"))
@@ -242,18 +242,46 @@ def sync(body: SyncBody, user: User = Depends(current_user), db: Session = Depen
     for cid in body.deleteClients:
         row = db.get(Client, _check_id(cid))
         if row:
-            for p in db.scalars(select(Post).where(Post.client_id == row.id)):
-                db.delete(p)
-            for m in db.scalars(select(MonthPlan).where(MonthPlan.client_id == row.id)):
-                db.delete(m)
-            for a in db.scalars(select(ClientAccess).where(ClientAccess.client_id == row.id)):
-                db.delete(a)
-            db.flush()
-            db.delete(row)
+            _delete_client(db, row)
 
     db.commit()
     cm = comments_by_post(db, [p.id for p in conflicts])
     return {"revs": revs, "conflicts": [post_json(p, cm[p.id], scope is not None) for p in conflicts]}
+
+
+def _delete_client(db: Session, row: Client) -> dict:
+    """Usuwa klienta z treściami, planami miesięcy, powiadomieniami i grafikami jego systemu.
+    Konta klienta przypisane do tej firmy zostają wyłączone (bez klienta i tak niczego by nie widziały)."""
+    out = {"posts": 0, "accounts": 0, "designs": 0}
+    for p in db.scalars(select(Post).where(Post.client_id == row.id)):
+        db.delete(p)
+        out["posts"] += 1
+    for m in db.scalars(select(MonthPlan).where(MonthPlan.client_id == row.id)):
+        db.delete(m)
+    for n in db.scalars(select(Notification).where(Notification.client_id == row.id)):
+        db.delete(n)
+    for a in db.scalars(select(ClientAccess).where(ClientAccess.client_id == row.id)):
+        u = db.get(User, a.user_id)
+        if u:
+            u.active = False
+        db.delete(a)
+        out["accounts"] += 1
+    for d in db.scalars(select(Design).where(Design.brand == f"k-{row.id}")):
+        db.delete(d)
+        out["designs"] += 1
+    db.flush()
+    db.delete(row)
+    return out
+
+
+@router.delete("/api/clients/{client_id}")
+def delete_client(client_id: str, _admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    row = db.get(Client, _check_id(client_id, "identyfikator klienta"))
+    if not row:
+        raise HTTPException(404, "Nie ma takiego klienta.")
+    out = _delete_client(db, row)
+    db.commit()
+    return {"ok": True, **out}
 
 
 class CommentBody(BaseModel):

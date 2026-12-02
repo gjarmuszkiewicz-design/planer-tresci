@@ -457,12 +457,47 @@ def test_client_account_sees_only_own_client(client):
     assert client.post("/api/sync", json={"deleteClients": ["klient02"]}).status_code == 200
 
 
+def test_delete_client_only_admin(client):
+    body = {"clients": [{"id": "klient03", "token": "d" * 24, "name": "Kwiaciarnia"}],
+            "months": [{"clientId": "klient03", "month": "2026-11", "weeks": {}, "notes": "x"}],
+            "posts": [{"id": "post3001", "clientId": "klient03", "date": "2026-11-03", "title": "Róże", "approval": "pending"}]}
+    assert client.post("/api/sync", json=body).status_code == 200
+    assert client.put("/api/designs/dsgn3001", json={"brand": "k-klient03", "data": {"name": "róże"}}).status_code == 200
+    assert client.post("/api/users", json={"email": "ewa@agencja.pl", "password": "haslo-ewy-12"}).status_code == 200
+    assert client.post("/api/users", json={"email": "k@kwiaciarnia.pl", "password": "haslo-kwiatow", "role": "client",
+                                           "clientId": "klient03"}).status_code == 200
+    ewa, kw = TestClient(app), TestClient(app)
+    assert login(ewa, "ewa@agencja.pl", "haslo-ewy-12").status_code == 303
+    assert login(kw, "k@kwiaciarnia.pl", "haslo-kwiatow").status_code == 303
+
+    # członek zespołu i konto klienta nie mogą usuwać klientów – ani osobnym adresem, ani przez zapis zmian
+    assert ewa.delete("/api/clients/klient03").status_code == 403
+    assert ewa.post("/api/sync", json={"deleteClients": ["klient03"]}).status_code == 403
+    assert kw.delete("/api/clients/klient03").status_code == 403
+    assert "klient03" in {c["id"] for c in client.get("/api/state").json()["clients"]}
+
+    # administrator usuwa klienta razem z treściami, planami, grafikami jego systemu; konto klienta zostaje wyłączone
+    assert client.delete("/api/clients/brak0001").status_code == 404
+    r = client.delete("/api/clients/klient03")
+    assert r.status_code == 200 and r.json() == {"ok": True, "posts": 1, "accounts": 1, "designs": 1}
+    s = client.get("/api/state").json()
+    assert "klient03" not in {c["id"] for c in s["clients"]}
+    assert not any(p["clientId"] == "klient03" for p in s["posts"]) and not any(m["clientId"] == "klient03" for m in s["months"])
+    assert "dsgn3001" not in {d["id"] for d in client.get("/api/designs").json()}
+    assert kw.get("/api/state").status_code == 401
+    acc = next(u for u in client.get("/api/users").json() if u["email"] == "k@kwiaciarnia.pl")
+    assert acc["active"] is False and acc["clientId"] is None
+    assert TestClient(app).get(f"/api/p/{'d' * 24}").status_code == 404
+
+
 def test_delete_client_cascades(client):
     r = client.post("/api/sync", json={"deleteClients": ["klient01"]})
     assert r.status_code == 200
     state = client.get("/api/state").json()
     assert state["clients"] == [] and state["posts"] == [] and state["months"] == []
     assert TestClient(app).get(f"/api/p/{TOKEN}").status_code == 404
+    acc = next(u for u in client.get("/api/users").json() if u["email"] == "k@kawiarnia.pl")
+    assert acc["active"] is False  # konto klienta usuniętej firmy jest wyłączone
 
 
 def test_demo_client_seeded_only_into_empty_db(client, monkeypatch):
