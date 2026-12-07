@@ -216,7 +216,7 @@
     // napis w tle (znak wodny z liter, np. JA · RZ · SKI): napisy do wyboru w grafice i ich domyślny wygląd
     if (s.napisWTle != null) {
       const o = obj(s.napisWTle) || zle('„napisWTle” musi być obiektem { teksty, pozycja, rozmiar, krycie }.'), w = {};
-      const t = Array.isArray(o.teksty) ? [...new Set(o.teksty.map(x => String(x ?? '').trim().slice(0, 12)).filter(Boolean))].slice(0, 12) : [];
+      const t = Array.isArray(o.teksty) ? [...new Set(o.teksty.map(x => String(x ?? '').trim().slice(0, 24)).filter(Boolean))].slice(0, 12) : [];
       if (!t.length) zle('„napisWTle.teksty” musi być niepustą listą krótkich napisów, np. ["JA", "RZ"].');
       w.teksty = t;
       w.pozycja = o.pozycja == null ? 'prawy-gora' : POZYCJE.includes(o.pozycja) ? o.pozycja : zle(`„napisWTle.pozycja” musi mieć jedną z wartości: ${POZYCJE.join(', ')}.`);
@@ -324,13 +324,14 @@
     logo: { label: 'Szerokość logo', typ: 'num', hint: 'px', min: 100, max: 900 },
     // znak wodny z liter – pola dostają tylko marki, których system ma „napisWTle”
     wodny: { label: 'Znak wodny', typ: 'select', hint: 'litery w tle', opcje: [['brak', 'Bez znaku wodnego']] },
+    wodnyMysz: { label: 'Przesuwaj znak wodny myszą na podglądzie', typ: 'check' },
     wodnyPoz: { label: 'Znak wodny · położenie', typ: 'select', opcje: [['', 'Jak w systemie'], ['prawy-gora', 'Prawy górny róg'], ['lewy-gora', 'Lewy górny róg'], ['prawy-dol', 'Prawy dolny róg'], ['lewy-dol', 'Lewy dolny róg'], ['srodek', 'Środek']] },
     wodnyRozmiar: { label: 'Znak wodny · wielkość', typ: 'num', hint: 'px · puste = jak w systemie', min: 100, max: 1600 },
     wodnyKrycie: { label: 'Znak wodny · widoczność', typ: 'num', hint: '% · puste = jak w systemie', min: 0, max: 60 },
     wodnyX: { label: 'Znak wodny · odsunięcie w poziomie', typ: 'num', hint: 'px od krawędzi · minus = za kadr', min: -1200, max: 1200 },
     wodnyY: { label: 'Znak wodny · odsunięcie w pionie', typ: 'num', hint: 'px od krawędzi · minus = za kadr', min: -1200, max: 1200 },
   };
-  const POLA_WODNEGO = ['wodny', 'wodnyPoz', 'wodnyRozmiar', 'wodnyKrycie', 'wodnyX', 'wodnyY'];
+  const POLA_WODNEGO = ['wodny', 'wodnyMysz', 'wodnyPoz', 'wodnyRozmiar', 'wodnyKrycie', 'wodnyX', 'wodnyY'];
   const POLA_TYPOW = {
     okladka: ['zdjecie', 'kadr', 'nad', 'nr', 'tytul', 'rozmiar', 'pod', 'cien', 'prawa'],
     tekst: ['tlo', 'nad', 'nr', 'tytul', 'rozmiar', 'pod', 'prawa'],
@@ -519,9 +520,15 @@ html,body{overflow:hidden;background:transparent}
       const kr = p.wodnyKrycie === '' || p.wodnyKrycie == null ? (jasne ? NW.krycieNaJasnym ?? 0.05 : NW.krycie ?? 0.08)
         : Math.max(0, Math.min(60, liczba(p.wodnyKrycie, 8))) / 100;
       const [dx, dy] = NW.wyjscie || [-30, 40], x = liczba(p.wodnyX, dx), y = liczba(p.wodnyY, dy);
+      const gdzie = POZYCJE.includes(p.wodnyPoz) ? p.wodnyPoz : NW.pozycja || 'prawy-gora';
       const poz = { 'prawy-dol': `right:${x}px;bottom:${y}px`, 'lewy-dol': `left:${x}px;bottom:${y}px`, 'prawy-gora': `right:${x}px;top:${y}px`,
-        'lewy-gora': `left:${x}px;top:${y}px`, srodek: `left:50%;top:50%;transform:translate(calc(-50% + ${x}px),calc(-50% + ${y}px))` }[POZYCJE.includes(p.wodnyPoz) ? p.wodnyPoz : NW.pozycja || 'prawy-gora'];
-      return `<div class="nw" style="font-family:var(--ft);font-weight:${NW.waga || 800};font-size:${liczba(p.wodnyRozmiar, NW.rozmiar || 640)}px;color:${kol};opacity:${kr};${poz}">${zwykly(String(p.wodny))}</div>`;
+        'lewy-gora': `left:${x}px;top:${y}px`, srodek: `left:50%;top:50%;transform:translate(calc(-50% + ${x}px),calc(-50% + ${y}px))` }[gdzie];
+      // „|” łamie napis (np. OLAF|JARZEMSKI); długi napis (cały podpis) dostaje mniejszą domyślną wielkość, żeby mieścił się w kadrze
+      const wiersze = String(p.wodny).split('|').map(s => s.trim()).filter(Boolean), dl = Math.max(...wiersze.map(s => s.length));
+      const fm = FORMATY[p.format] || FORMATY.post, bazowy = NW.rozmiar || 640;
+      const domyslny = dl > 4 ? Math.max(100, Math.min(bazowy, Math.round(fm.w * 0.95 / (dl * 0.62)))) : bazowy;
+      const wyr = gdzie.startsWith('prawy') ? 'right' : gdzie === 'srodek' ? 'center' : 'left';
+      return `<div class="nw" style="font-family:var(--ft);font-weight:${NW.waga || 800};font-size:${liczba(p.wodnyRozmiar, domyslny)}px;text-align:${wyr};color:${kol};opacity:${kr};${poz}">${wiersze.map(zwykly).join('<br>')}</div>`;
     };
     const tytul = (p, r) => (p.tytul ? `<h1 class="ty" style="--t:${liczba(p.rozmiar, r)}px">${linie(p.tytul)}</h1>` : '');
     const linia = () => (st.linia ? '<div class="li"></div>' : '');
@@ -633,7 +640,7 @@ html,body{overflow:hidden;background:transparent}
     }
     if (Z.cien) pola.cien = { ...P.cien, hint: '% siły cienia z systemu · puste = 100' };
     if (NW) {
-      pola.wodny = { ...P.wodny, opcje: [...P.wodny.opcje, ...NW.teksty.map(t => [t, t])] };
+      pola.wodny = { ...P.wodny, opcje: [...P.wodny.opcje, ...NW.teksty.map(t => [t, t.split('|').map(x => x.trim()).filter(Boolean).join(' / ')])] };
       const typyNW = NW.typy?.length ? NW.typy : ['okladka', 'tekst', 'cytat', 'liczba', 'zdjecie', 'cta', 'zamkniecie'];
       for (const t of typyNW) if (polaTypow[t]) { polaTypow[t] = [...polaTypow[t], ...POLA_WODNEGO]; if (START[t]) START[t].wodny = NW.teksty[0]; }
     }
@@ -646,7 +653,7 @@ html,body{overflow:hidden;background:transparent}
     const podgladProjektu = id => { const x = projekty.find(p => p.id === id); return x?.zdjecie ? miniatura(x.zdjecie) : podglad; };
     window.MARKI[id] = {
       id, nazwa, css, fonty: f.google || 'data:text/css,', zrodlo: sys.wczytano || 0,
-      formaty: FORMATY, typyFormatu: TYPY_FORMATU, nazwyTypow: NAZWY_TYPOW, pola, polaTypow, start: START,
+      formaty: FORMATY, typyFormatu: TYPY_FORMATU, nazwyTypow: NAZWY_TYPOW, pola, polaTypow, start: START, napisWTle: NW || null,
       zdjecieUrl: zdjecie, miniatura, opisZdjecia, podgladPrzykladu: podgladProjektu,
       wzorce: sys.wzorce || [], zasady: sys.zasady || [], dokument: sys.dokument || '',
       szablon, przyklady, async init() {},

@@ -638,21 +638,40 @@ document.addEventListener('input', e => {
 window.addEventListener('beforeunload', e => { if (route().name === 'studio' && studio.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 // przeciąganie zdjęcia na podglądzie ustawia kadr
-let stDragFrom = null;
+let stDragFrom = null, nwDrag = null;
+// znak wodny (napis w tle) przesuwany myszą, gdy w grafice zaznaczono „Przesuwaj znak wodny myszą”
+function stNwDown(e) {
+  const d = studio.cur, m = brandOf(d.brand), NW = m.napisWTle;
+  if (!NW || !d.wodnyMysz || !d.wodny || d.wodny === 'brak' || !m.polaTypow[d.typ]?.includes('wodny')) return false;
+  const [dx, dy] = NW.wyjscie || [-30, 40], gdzie = ['prawy-gora', 'lewy-gora', 'prawy-dol', 'lewy-dol', 'srodek'].includes(d.wodnyPoz) ? d.wodnyPoz : NW.pozycja || 'prawy-gora';
+  nwDrag = { x: e.clientX, y: e.clientY, sx: d.wodnyX ?? dx, sy: d.wodnyY ?? dy, skala: formatOf(d).w / e.target.clientWidth,
+    kx: gdzie.startsWith('prawy') ? -1 : 1, ky: gdzie.endsWith('dol') ? -1 : 1, ruch: false };
+  e.target.setPointerCapture(e.pointerId);
+  return true;
+}
 document.addEventListener('pointerdown', e => {
   if (e.target.id === 'stDrag' && stWl()) { stWlDown(e); return; }
+  if (e.target.id === 'stDrag' && studio.cur && stNwDown(e)) return;
   if (e.target.id !== 'stDrag' || !studio.cur || !brandOf(studio.cur.brand).polaTypow[studio.cur.typ].includes('kadr')) return;
   stDragFrom = { x: e.clientX, y: e.clientY, k: stKadr(studio.cur), w: e.target.clientWidth, h: e.target.clientHeight };
   e.target.setPointerCapture(e.pointerId);
 });
 document.addEventListener('pointermove', e => {
   if (wlDrag) { stWlMove(e); return; }
+  if (nwDrag) {
+    const s = nwDrag, d = studio.cur;
+    d.wodnyX = Math.max(-1200, Math.min(1200, Math.round(s.sx + s.kx * (e.clientX - s.x) * s.skala)));
+    d.wodnyY = Math.max(-1200, Math.min(1200, Math.round(s.sy + s.ky * (e.clientY - s.y) * s.skala)));
+    s.ruch = true; stMarkDirty(); stPaint();
+    return;
+  }
   if (!stDragFrom) return;
   const s = stDragFrom;
   stSetKadr(s.k[0] - (e.clientX - s.x) / s.w * 100, s.k[1] - (e.clientY - s.y) / s.h * 100);
 });
 document.addEventListener('pointerup', () => {
   stDragFrom = null;
+  if (nwDrag) { const ruch = nwDrag.ruch; nwDrag = null; if (ruch) stRedrawForm(); }
   if (wlDrag) { const ruch = wlDrag.ruch; wlDrag = null; if (ruch) { stRedrawForm(); stPaint(); } }
 });
 // klawiatura w kreatorze: strzałki przesuwają zaznaczony element, Delete go usuwa

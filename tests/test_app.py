@@ -266,7 +266,7 @@ console.log(JSON.stringify({
   wlBezpieczny: !/<script|javascript:|red;|a"7/.test(wl) && /&lt;script&gt;/.test(wl) && /#ff0000/.test(wl),
   ...(() => {
     // napis w tle (znak wodny z liter): pola tylko u marki z „napisWTle”, ustawienia z grafiki, tekst bez HTML
-    const nw = window.sprawdzSystem(zmien(o => { paczka(o); o.napisWTle = { teksty: ['JA', 'RZ', '<b>', 'JA'], pozycja: 'prawy-gora', rozmiar: 640, krycie: 0.07 }; }));
+    const nw = window.sprawdzSystem(zmien(o => { paczka(o); o.napisWTle = { teksty: ['JA', 'RZ', '<b>', 'JA', 'OLAF|JARZEMSKI'], pozycja: 'prawy-gora', rozmiar: 640, krycie: 0.07 }; }));
     const b = window.systemZPliku({ ...nw.system, wczytano: 1 }, 'k-nw');
     const g = b.szablon({ ...b.start.tekst, typ: 'tekst', format: 'post', wodny: 'RZ', wodnyPoz: 'lewy-dol', wodnyRozmiar: 400, wodnyKrycie: 20, wodnyX: -50, wodnyY: 30 });
     return {
@@ -276,6 +276,9 @@ console.log(JSON.stringify({
       nwBrak: !/class="nw"/.test(b.szablon({ ...b.start.tekst, typ: 'tekst', format: 'post', wodny: 'brak' })),
       nwHtml: /&lt;b&gt;<\/div>/.test(b.szablon({ ...b.start.tekst, typ: 'tekst', format: 'post', wodny: '<b>' })),
       nwZly: !!window.sprawdzSystem(zmien(o => { o.napisWTle = { teksty: [] }; })).blad,
+      nwCaly: b.pola.wodny.opcje.at(-1)[1] === 'OLAF / JARZEMSKI' && b.polaTypow.okladka.includes('wodnyMysz') && b.napisWTle.teksty.length === 4
+        && /class="nw"[^>]*font-size:184px;text-align:right[^>]*>OLAF<br>JARZEMSKI</.test(b.szablon({ ...b.start.okladka, typ: 'okladka', format: 'post', wodny: 'OLAF|JARZEMSKI' }))
+        && /font-size:300px;text-align:center[^>]*>OLAF<br>JARZEMSKI</.test(b.szablon({ ...b.start.okladka, typ: 'okladka', format: 'post', wodny: 'OLAF|JARZEMSKI', wodnyPoz: 'srodek', wodnyRozmiar: 300 })),
     };
   })(),
 }));
@@ -298,8 +301,8 @@ def test_system_file_validator_v1_v2():
                    "paczka": True, "zamkniecie": True, "wzorce": 1, "zasady": 1, "dokument": True, "opis": "Garnitur",
                    "sciezka": True, "wyjscie": True, "glowa": True, "znak": True, "dokumentZly": True,
                    "wlFormat": True, "wlWarstwy": 7, "wlBezpieczny": True,
-                   "nwOpcje": ["brak", "JA", "RZ", "<b>"], "nwPola": True, "nwStart": "JA", "nwInni": True,
-                   "nwRender": True, "nwBrak": True, "nwHtml": True, "nwZly": True}
+                   "nwOpcje": ["brak", "JA", "RZ", "<b>", "OLAF|JARZEMSKI"], "nwPola": True, "nwStart": "JA", "nwInni": True,
+                   "nwRender": True, "nwBrak": True, "nwHtml": True, "nwZly": True, "nwCaly": True}
 
 
 def test_ai_assistant(client, monkeypatch):
