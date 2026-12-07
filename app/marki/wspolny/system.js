@@ -213,6 +213,24 @@
       logo.uzycie = w;
     }
     if (Object.keys(logo).length) reszta.logoV2 = logo;
+    // napis w tle (znak wodny z liter, np. JA · RZ · SKI): napisy do wyboru w grafice i ich domyślny wygląd
+    if (s.napisWTle != null) {
+      const o = obj(s.napisWTle) || zle('„napisWTle” musi być obiektem { teksty, pozycja, rozmiar, krycie }.'), w = {};
+      const t = Array.isArray(o.teksty) ? [...new Set(o.teksty.map(x => String(x ?? '').trim().slice(0, 12)).filter(Boolean))].slice(0, 12) : [];
+      if (!t.length) zle('„napisWTle.teksty” musi być niepustą listą krótkich napisów, np. ["JA", "RZ"].');
+      w.teksty = t;
+      w.pozycja = o.pozycja == null ? 'prawy-gora' : POZYCJE.includes(o.pozycja) ? o.pozycja : zle(`„napisWTle.pozycja” musi mieć jedną z wartości: ${POZYCJE.join(', ')}.`);
+      opc(o, 'rozmiar', 100, 1600, 'napisWTle', w); opc(o, 'krycie', 0, 1, 'napisWTle', w); opc(o, 'krycieNaJasnym', 0, 1, 'napisWTle', w);
+      if (o.waga != null) w.waga = num(o.waga, 100, 900, 'napisWTle.waga');
+      if (o.kolor) w.kolor = hex(o.kolor, 'napisWTle.kolor');
+      if (o.kolorNaJasnym) w.kolorNaJasnym = hex(o.kolorNaJasnym, 'napisWTle.kolorNaJasnym');
+      if (o.wyjscie != null) {
+        if (!Array.isArray(o.wyjscie) || o.wyjscie.length !== 2) zle('„napisWTle.wyjscie” musi być parą liczb [x, y].');
+        w.wyjscie = o.wyjscie.map((v, i) => num(v, -3000, 3000, `napisWTle.wyjscie[${i + 1}]`));
+      }
+      if (o.typy != null) w.typy = (Array.isArray(o.typy) ? o.typy : []).filter(x => typeof x === 'string' && /^[a-z]{2,20}$/.test(x));
+      reszta.napisWTle = w;
+    }
     // zdjęcia z opisem i położeniem głowy (automatyczny kadr „głowa do klatki”)
     if (Array.isArray(s.zdjecia)) {
       reszta.zdjecia = s.zdjecia.slice(0, 60).map((x, i) => {
@@ -304,7 +322,15 @@
     cta: { label: 'Przycisk', typ: 'text', hint: 'np. Zapisz się' },
     prawa: { label: 'Tekst w stopce', typ: 'text', hint: 'puste = konto marki' },
     logo: { label: 'Szerokość logo', typ: 'num', hint: 'px', min: 100, max: 900 },
+    // znak wodny z liter – pola dostają tylko marki, których system ma „napisWTle”
+    wodny: { label: 'Znak wodny', typ: 'select', hint: 'litery w tle', opcje: [['brak', 'Bez znaku wodnego']] },
+    wodnyPoz: { label: 'Znak wodny · położenie', typ: 'select', opcje: [['', 'Jak w systemie'], ['prawy-gora', 'Prawy górny róg'], ['lewy-gora', 'Lewy górny róg'], ['prawy-dol', 'Prawy dolny róg'], ['lewy-dol', 'Lewy dolny róg'], ['srodek', 'Środek']] },
+    wodnyRozmiar: { label: 'Znak wodny · wielkość', typ: 'num', hint: 'px · puste = jak w systemie', min: 100, max: 1600 },
+    wodnyKrycie: { label: 'Znak wodny · widoczność', typ: 'num', hint: '% · puste = jak w systemie', min: 0, max: 60 },
+    wodnyX: { label: 'Znak wodny · odsunięcie w poziomie', typ: 'num', hint: 'px od krawędzi · minus = za kadr', min: -1200, max: 1200 },
+    wodnyY: { label: 'Znak wodny · odsunięcie w pionie', typ: 'num', hint: 'px od krawędzi · minus = za kadr', min: -1200, max: 1200 },
   };
+  const POLA_WODNEGO = ['wodny', 'wodnyPoz', 'wodnyRozmiar', 'wodnyKrycie', 'wodnyX', 'wodnyY'];
   const POLA_TYPOW = {
     okladka: ['zdjecie', 'kadr', 'nad', 'nr', 'tytul', 'rozmiar', 'pod', 'cien', 'prawa'],
     tekst: ['tlo', 'nad', 'nr', 'tytul', 'rozmiar', 'pod', 'prawa'],
@@ -369,6 +395,7 @@ html,body{overflow:hidden;background:transparent}
 .pol .pl{align-self:stretch;background:currentColor}
 .zn-s{display:block;width:auto;object-fit:contain}
 .wyg{position:absolute;left:0;right:0;bottom:0}
+.nw{position:absolute;pointer-events:none;white-space:nowrap;line-height:.8;letter-spacing:-.05em}
 .wl-txt .ty,.wl-txt .tx,.wl-txt .lb,.wl-txt .cyt,.wl-txt .btn{margin:0}
 .wl-txt .cyt{height:auto;line-height:.8;overflow:visible}
 .wl-pusty{background:repeating-linear-gradient(45deg,rgba(127,127,127,.25) 0 20px,rgba(127,127,127,.12) 20px 40px);border:3px dashed rgba(127,127,127,.6)}
@@ -483,6 +510,19 @@ html,body{overflow:hidden;background:transparent}
     };
     const nadTytulem = (p, typ) => (uz(typ).gora && uz(typ).gora !== 'brak' && p.nad ? `<div style="margin-bottom:28px">${etyk(p)}</div>` : '');
     const wodny = (typ, motyw) => (uz(typ).znakWodny ? znakWodny(motyw) : '');
+    // napis w tle (litery): wybrany w grafice, wygląd z systemu; wielkość, położenie i krycie można zmienić w grafice
+    const NW = sys.napisWTle;
+    const napisTla = (p, motyw) => {
+      if (!NW || !p.wodny || p.wodny === 'brak') return '';
+      const jasne = motyw === 'jasne';
+      const kol = jasne ? NW.kolorNaJasnym || k.ciemny : NW.kolor || k.jasny;
+      const kr = p.wodnyKrycie === '' || p.wodnyKrycie == null ? (jasne ? NW.krycieNaJasnym ?? 0.05 : NW.krycie ?? 0.08)
+        : Math.max(0, Math.min(60, liczba(p.wodnyKrycie, 8))) / 100;
+      const [dx, dy] = NW.wyjscie || [-30, 40], x = liczba(p.wodnyX, dx), y = liczba(p.wodnyY, dy);
+      const poz = { 'prawy-dol': `right:${x}px;bottom:${y}px`, 'lewy-dol': `left:${x}px;bottom:${y}px`, 'prawy-gora': `right:${x}px;top:${y}px`,
+        'lewy-gora': `left:${x}px;top:${y}px`, srodek: `left:50%;top:50%;transform:translate(calc(-50% + ${x}px),calc(-50% + ${y}px))` }[POZYCJE.includes(p.wodnyPoz) ? p.wodnyPoz : NW.pozycja || 'prawy-gora'];
+      return `<div class="nw" style="font-family:var(--ft);font-weight:${NW.waga || 800};font-size:${liczba(p.wodnyRozmiar, NW.rozmiar || 640)}px;color:${kol};opacity:${kr};${poz}">${zwykly(String(p.wodny))}</div>`;
+    };
     const tytul = (p, r) => (p.tytul ? `<h1 class="ty" style="--t:${liczba(p.rozmiar, r)}px">${linie(p.tytul)}</h1>` : '');
     const linia = () => (st.linia ? '<div class="li"></div>' : '');
     const tekst = (p, styl = '') => (p.pod ? `<p class="tx" style="${styl}">${pogrubienia(p.pod)}</p>` : '');
@@ -492,13 +532,13 @@ html,body{overflow:hidden;background:transparent}
     };
     const glowny = (typ, motyw, h, v1) => (typeof U[typ] === 'string' ? znakWg(U[typ], motyw, h) : v1);
     const TYPY = {
-      okladka: (p, m) => `${foto(p)}${cien(p)}${gora(p, 'okladka', 'foto')}<div class="dol">${nadTytulem(p, 'okladka')}${tytul(p, 104)}${linia()}${tekst(p)}${stopka(p, 'foto', 'okladka')}</div>`,
-      tekst: (p, m) => `${wodny('tekst', m)}${gora(p, 'tekst', m)}<div class="dol">${nadTytulem(p, 'tekst')}${tytul(p, 84)}${linia()}${tekst(p)}${stopka(p, m, 'tekst')}</div>`,
-      cytat: (p, m) => `${wodny('cytat', m)}${gora(p, 'cytat', m)}<div class="dol">${nadTytulem(p, 'cytat')}<div class="cyt">“</div>${tytul(p, 68)}${p.autor ? `<div class="au">— ${zwykly(p.autor)}</div>` : ''}${stopka(p, m, 'cytat')}</div>`,
-      liczba: (p, m) => `${wodny('liczba', m)}${gora(p, 'liczba', m)}<div class="dol">${nadTytulem(p, 'liczba')}<div class="lb" style="--n:${liczba(p.wielkosc, 300)}px">${zwykly(p.liczba || '')}</div>${tytul(p, 72)}${tekst(p)}${stopka(p, m, 'liczba')}</div>`,
-      zdjecie: p => `${foto(p)}${cien(p)}<div class="dol"><div class="os"><b>${zwykly(p.imie || '')}</b><em>${zwykly(p.rola || '')}</em></div><div style="margin-top:48px">${uz('zdjecie').stopka ? znakWg(uz('zdjecie').stopka, 'foto') : logo('foto')}</div></div>`,
-      cta: (p, m) => `${wodny('cta', m)}${gora(p, 'cta', m)}<div class="dol">${nadTytulem(p, 'cta')}${tytul(p, 96)}${tekst(p)}<div><span class="btn">${zwykly(p.cta || sys.teksty.cta)}</span></div>${stopka(p, m, 'cta')}</div>`,
-      zamkniecie: p => `${foto(p)}${cien(p)}<div class="dol">${tytul(p, 88)}${linia()}${tekst(p)}<div class="st">${uz('zamkniecie').stopka ? znakWg(uz('zamkniecie').stopka, 'foto') : LV.sygnet && LV.podpis ? polaczenie('foto') : logo('foto')}<span>${zwykly(p.prawa || sys.teksty.stopka)}</span></div></div>`,
+      okladka: (p, m) => `${foto(p)}${cien(p)}${napisTla(p, 'foto')}${gora(p, 'okladka', 'foto')}<div class="dol">${nadTytulem(p, 'okladka')}${tytul(p, 104)}${linia()}${tekst(p)}${stopka(p, 'foto', 'okladka')}</div>`,
+      tekst: (p, m) => `${napisTla(p, m)}${wodny('tekst', m)}${gora(p, 'tekst', m)}<div class="dol">${nadTytulem(p, 'tekst')}${tytul(p, 84)}${linia()}${tekst(p)}${stopka(p, m, 'tekst')}</div>`,
+      cytat: (p, m) => `${napisTla(p, m)}${wodny('cytat', m)}${gora(p, 'cytat', m)}<div class="dol">${nadTytulem(p, 'cytat')}<div class="cyt">“</div>${tytul(p, 68)}${p.autor ? `<div class="au">— ${zwykly(p.autor)}</div>` : ''}${stopka(p, m, 'cytat')}</div>`,
+      liczba: (p, m) => `${napisTla(p, m)}${wodny('liczba', m)}${gora(p, 'liczba', m)}<div class="dol">${nadTytulem(p, 'liczba')}<div class="lb" style="--n:${liczba(p.wielkosc, 300)}px">${zwykly(p.liczba || '')}</div>${tytul(p, 72)}${tekst(p)}${stopka(p, m, 'liczba')}</div>`,
+      zdjecie: p => `${foto(p)}${cien(p)}${napisTla(p, 'foto')}<div class="dol"><div class="os"><b>${zwykly(p.imie || '')}</b><em>${zwykly(p.rola || '')}</em></div><div style="margin-top:48px">${uz('zdjecie').stopka ? znakWg(uz('zdjecie').stopka, 'foto') : logo('foto')}</div></div>`,
+      cta: (p, m) => `${napisTla(p, m)}${wodny('cta', m)}${gora(p, 'cta', m)}<div class="dol">${nadTytulem(p, 'cta')}${tytul(p, 96)}${tekst(p)}<div><span class="btn">${zwykly(p.cta || sys.teksty.cta)}</span></div>${stopka(p, m, 'cta')}</div>`,
+      zamkniecie: p => `${foto(p)}${cien(p)}${napisTla(p, 'foto')}<div class="dol">${tytul(p, 88)}${linia()}${tekst(p)}<div class="st">${uz('zamkniecie').stopka ? znakWg(uz('zamkniecie').stopka, 'foto') : LV.sygnet && LV.podpis ? polaczenie('foto') : logo('foto')}<span>${zwykly(p.prawa || sys.teksty.stopka)}</span></div></div>`,
       logo: (p, m) => `<div class="cnt">${glowny('logo', m, 260, logo(m, 'height:auto;width:62%;max-width:none;max-height:40%'))}</div>`,
       awatar: (p, m) => `<div class="cnt">${glowny('awatar', m, 600, znak(m, 600))}</div>`,
       wyroznione: (p, m) => `<div class="cnt">${glowny('wyroznione', m, 300, znak(m, 300))}<div class="ty" style="--t:84px;margin-top:44px">${zwykly(p.tytul || '')}</div></div>`,
@@ -592,6 +632,11 @@ html,body{overflow:hidden;background:transparent}
       if (DOZW.length === 1) for (const t of Object.keys(polaTypow)) polaTypow[t] = polaTypow[t].filter(x => x !== 'tlo');
     }
     if (Z.cien) pola.cien = { ...P.cien, hint: '% siły cienia z systemu · puste = 100' };
+    if (NW) {
+      pola.wodny = { ...P.wodny, opcje: [...P.wodny.opcje, ...NW.teksty.map(t => [t, t])] };
+      const typyNW = NW.typy?.length ? NW.typy : ['okladka', 'tekst', 'cytat', 'liczba', 'zdjecie', 'cta', 'zamkniecie'];
+      for (const t of typyNW) if (polaTypow[t]) { polaTypow[t] = [...polaTypow[t], ...POLA_WODNEGO]; if (START[t]) START[t].wodny = NW.teksty[0]; }
+    }
     const podglad = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 5"><rect width="4" height="5" fill="${k.ciemny}"/><rect y="3.6" width="4" height=".08" fill="${k.akcent}"/></svg>`)}`;
     const zdj = (sys.zdjecia || []).map(z => (typeof z === 'string' ? { plik: z } : z));
     const projekty = (sys.projekty || []).map((x, i) => ({ id: `p${i}`, ...x }));

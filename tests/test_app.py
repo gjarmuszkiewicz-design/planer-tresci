@@ -264,6 +264,20 @@ console.log(JSON.stringify({
   wlFormat: pkBrand.typyFormatu.likwadrat.includes('wlasny') && /width:1200px;height:1200px/.test(wl),
   wlWarstwy: (wl.match(/data-w="/g) || []).length,
   wlBezpieczny: !/<script|javascript:|red;|a"7/.test(wl) && /&lt;script&gt;/.test(wl) && /#ff0000/.test(wl),
+  ...(() => {
+    // napis w tle (znak wodny z liter): pola tylko u marki z „napisWTle”, ustawienia z grafiki, tekst bez HTML
+    const nw = window.sprawdzSystem(zmien(o => { paczka(o); o.napisWTle = { teksty: ['JA', 'RZ', '<b>', 'JA'], pozycja: 'prawy-gora', rozmiar: 640, krycie: 0.07 }; }));
+    const b = window.systemZPliku({ ...nw.system, wczytano: 1 }, 'k-nw');
+    const g = b.szablon({ ...b.start.tekst, typ: 'tekst', format: 'post', wodny: 'RZ', wodnyPoz: 'lewy-dol', wodnyRozmiar: 400, wodnyKrycie: 20, wodnyX: -50, wodnyY: 30 });
+    return {
+      nwOpcje: b.pola.wodny.opcje.map(x => x[0]), nwPola: b.polaTypow.okladka.includes('wodnyPoz') && !b.polaTypow.awatar.includes('wodny'),
+      nwStart: b.start.okladka.wodny, nwInni: !pkBrand.polaTypow.tekst.includes('wodny') && !/class="nw"/.test(pkBrand.szablon({ ...pkBrand.start.tekst, typ: 'tekst', format: 'post', wodny: 'JA' })),
+      nwRender: /class="nw"[^>]*font-size:400px[^>]*opacity:0\.2;left:-50px;bottom:30px">RZ</.test(g),
+      nwBrak: !/class="nw"/.test(b.szablon({ ...b.start.tekst, typ: 'tekst', format: 'post', wodny: 'brak' })),
+      nwHtml: /&lt;b&gt;<\/div>/.test(b.szablon({ ...b.start.tekst, typ: 'tekst', format: 'post', wodny: '<b>' })),
+      nwZly: !!window.sprawdzSystem(zmien(o => { o.napisWTle = { teksty: [] }; })).blad,
+    };
+  })(),
 }));
 """
 
@@ -283,7 +297,9 @@ def test_system_file_validator_v1_v2():
                    "akcent": False, "tla": ["ciemne", "jasne"], "css": True,
                    "paczka": True, "zamkniecie": True, "wzorce": 1, "zasady": 1, "dokument": True, "opis": "Garnitur",
                    "sciezka": True, "wyjscie": True, "glowa": True, "znak": True, "dokumentZly": True,
-                   "wlFormat": True, "wlWarstwy": 7, "wlBezpieczny": True}
+                   "wlFormat": True, "wlWarstwy": 7, "wlBezpieczny": True,
+                   "nwOpcje": ["brak", "JA", "RZ", "<b>"], "nwPola": True, "nwStart": "JA", "nwInni": True,
+                   "nwRender": True, "nwBrak": True, "nwHtml": True, "nwZly": True}
 
 
 def test_ai_assistant(client, monkeypatch):

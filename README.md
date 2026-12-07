@@ -97,6 +97,7 @@ surowego CSS z pliku nie przyjmuje.
 | `tla.ciemne`, `.jasne`, `.akcent` | obraz tła `{"pion", "poziom"}` (zamiast gradientu; poziom – grafiki poziome) |
 | `logo.podpis`, `logo.sygnet` | warianty `{"naCiemnym", "naJasnym", "naZdjeciu"}`; `logo.polaczenie` (sygnet + linia + podpis), `logo.znakWodny` (`wariant`, `pozycja`, `krycie`, `wysokosc`, `wyjscie`), `logo.rozmiary` |
 | `logo.uzycie` | który znak w którym szablonie: `{"okladka": {"gora": "sygnet", "stopka": "polaczenie", "znakWodny": true}, "zamkniecie": "polaczenie"}`; znaki: `sygnet`, `podpis`, `polaczenie`, `brak` |
+| `napisWTle` | znak wodny z liter w tle (np. inicjały, sylaby nazwiska): `{"teksty": ["JA", "RZ", "SKI"], "pozycja": "prawy-gora", "rozmiar": 640, "waga": 800, "krycie": 0.07, "krycieNaJasnym": 0.045, "kolor", "kolorNaJasnym", "wyjscie": [x, y], "typy": [...]}`. W grafice pojawia się wybór „Znak wodny” (napis albo brak) oraz położenie, wielkość, widoczność i odsunięcie od krawędzi (minus = wychodzi za kadr); bez tego pola marka nie ma tych opcji |
 | `zdjecia[]` | `{"plik", "podglad", "opis", "w", "h", "glowa": {"gora", "broda", "x"}}` – opis w wyborze zdjęć, `glowa` (0–1) ustawia kadr „głowa do klatki” sam; `kadr.twarz` i `kadr.glowaOdGory` (per format) go stroją |
 | `zasady` | lista zasad – ściągawka nad formularzem w edytorze |
 | `wzorce` | `[{"grupa", "nazwa", "plik", "format", "typ"}]` – galeria „Wzorce systemu” w Grafikach (podgląd, pobranie, „Zrób podobną” w pasującym szablonie) |
