@@ -278,7 +278,10 @@ console.log(JSON.stringify({
       nwZly: !!window.sprawdzSystem(zmien(o => { o.napisWTle = { teksty: [] }; })).blad,
       nwCaly: b.pola.wodny.opcje.at(-1)[1] === 'OLAF / JARZEMSKI' && b.polaTypow.okladka.includes('wodnyMysz') && b.napisWTle.teksty.length === 4
         && /class="nw"[^>]*font-size:184px;text-align:right[^>]*>OLAF<br>JARZEMSKI</.test(b.szablon({ ...b.start.okladka, typ: 'okladka', format: 'post', wodny: 'OLAF|JARZEMSKI' }))
-        && /font-size:300px;text-align:center[^>]*>OLAF<br>JARZEMSKI</.test(b.szablon({ ...b.start.okladka, typ: 'okladka', format: 'post', wodny: 'OLAF|JARZEMSKI', wodnyPoz: 'srodek', wodnyRozmiar: 300 })),
+        && /font-size:300px;text-align:center[^>]*>OLAF<br>JARZEMSKI</.test(b.szablon({ ...b.start.okladka, typ: 'okladka', format: 'post', wodny: 'OLAF|JARZEMSKI', wodnyPoz: 'srodek', wodnyRozmiar: 300 }))
+        && /font-size:200px[^"]*color:#[0-9A-Fa-f]{6}">OLAF<br>JARZEMSKI<\/div>/.test(b.szablon({ typ: 'wlasny', format: 'post', warstwy: [{ id: 'n', rodzaj: 'napis', tresc: 'OLAF|JARZEMSKI', rozmiar: 200, x: -50, y: 10 }] }))
+        && /border:12px solid var\(--akcent\)/.test(b.szablon({ typ: 'wlasny', format: 'post', warstwy: [{ id: 'z', rodzaj: 'zdjecie', pelne: false, x: 0, y: 0, w: 300, h: 300, ramka: 12, ramkaKolor: 'akcent' }] }))
+        && b.kreator.napisy.length === 4 && !pkBrand.kreator?.napisy?.length,
     };
   })(),
 }));

@@ -351,6 +351,7 @@ function stWlNazwa(m, w) {
     return w.styl === 'cytat' || !t ? s : `${s}: ${t.slice(0, 30)}${t.length > 30 ? '…' : ''}`;
   }
   if (w.rodzaj === 'zdjecie') return w.pelne ? 'Zdjęcie w tle' : 'Zdjęcie w ramce';
+  if (w.rodzaj === 'napis') return `Znak wodny: ${(m.kreator.napisy?.find(z => z[0] === w.tresc)?.[1] || w.tresc || '').slice(0, 24)}`;
   if (w.rodzaj === 'logo') return `Logo: ${(m.kreator.znaki.find(z => z[0] === w.wariant)?.[1] || 'podpis').toLowerCase()}`;
   return { cien: 'Cień na zdjęciu', linia: 'Linia', ksztalt: 'Kształt' }[w.rodzaj] || 'Element';
 }
@@ -373,6 +374,12 @@ function stWlNowa(typ) {
     linia: () => ({ id, rodzaj: 'linia', x: mg, y: Math.round(f.h * 0.7), w: R(240), h: Math.max(2, R(3)), kolor: 'akcent' }),
     ksztalt: () => ({ id, rodzaj: 'ksztalt', x: mg, y: mg, w: R(400), h: R(400), kolor: 'akcent', wypelnienie: '' }),
     wodny: () => {
+      // marka ze znakiem wodnym z liter (napisWTle): ten sam napis co w szablonach
+      if (K.napis) {
+        const rozm = R(K.napis.rozmiar);
+        return { id, rodzaj: 'napis', tresc: K.napisy[0][0], rozmiar: rozm, kolor: 'auto', wyr: 'left',
+          krycie: Math.round((d.tlo === 'jasne' ? K.napis.krycieNaJasnym : K.napis.krycie) * 100), x: Math.round(f.w - rozm * 1.1), y: R(40) };
+      }
       const W = K.znakWodny || {}, h = R(W.wysokosc || 900);
       return { id, rodzaj: 'logo', nazwa: 'Znak wodny', wariant: K.znaki.some(z => z[0] === 'sygnet') ? 'sygnet' : K.znaki[0][0], h,
         krycie: Math.round((W.krycie ?? 0.07) * 100), x: Math.round(f.w - h * 0.75), y: Math.round(f.h - h * 0.75) };
@@ -434,9 +441,17 @@ function stWlProps(m, d) {
     h += `<div class="field"><label>Zdjęcie</label>${zd.length ? `<div class="st-photos">${zd.map(n => `<img src="${esc(m.miniatura(n))}" alt="" title="${esc(m.opisZdjecia?.(n) || '')}" class="${n === w.plik ? 'on' : ''}" data-sa="wl-foto" data-v="${esc(n)}" loading="lazy">`).join('')}</div>` : ''}
       <button class="btn sm" data-sa="wl-foto-up" style="margin-top:8px">⤒ Wgraj własne</button></div>`;
     h += chk('pelne', 'Na całą grafikę (tło)');
-    if (!w.pelne) h += two(num('w', 'Szerokość', 10, f.w * 2, 'px'), num('h', 'Wysokość', 10, f.h * 2, 'px')) + num('zaokr', 'Zaokrąglenie rogów', 0, 2000, 'px');
+    if (!w.pelne) {
+      h += two(num('w', 'Szerokość', 10, f.w * 2, 'px'), num('h', 'Wysokość', 10, f.h * 2, 'px')) + num('zaokr', 'Zaokrąglenie rogów', 0, 2000, 'px');
+      h += two(num('ramka', 'Grubość ramki', 0, 200, 'px · 0 = bez ramki'), sel('ramkaKolor', 'Kolor ramki', K.kolory.filter(([k]) => k !== 'auto'), 'jasny'));
+    }
     h += `<div class="small muted" style="margin-bottom:10px">${w.pelne ? (w.kadr ? 'Przeciągnij zdjęcie na podglądzie, aby zmienić kadr.' : 'Kadr „głowa do klatki” z systemu – przeciągnij zdjęcie, aby ustawić ręcznie.') : 'Kadr wewnątrz ramki:'}</div>`;
     if (!w.pelne) { const [x, y] = stKadr(w); h += `<div class="st-kadr" style="margin-bottom:12px"><span>poziomo</span><input type="range" min="0" max="100" data-swk="x" value="${x}"><span>pionowo</span><input type="range" min="0" max="100" data-swk="y" value="${y}"></div>`; }
+  } else if (w.rodzaj === 'napis') {
+    h += sel('tresc', 'Napis', K.napisy || [], K.napisy?.[0]?.[0]);
+    h += two(num('rozmiar', 'Wielkość', 8, 3000, 'px'), sel('kolor', 'Kolor', K.kolory, 'auto'));
+    h += sel('wyr', 'Wyrównanie linii', [['left', 'Do lewej'], ['center', 'Do środka'], ['right', 'Do prawej']], 'left');
+    h += '<div class="small muted" style="margin-bottom:10px">Przeciągnij napis na podglądzie – może wychodzić za krawędź grafiki.</div>';
   } else if (w.rodzaj === 'cien') {
     h += num('sila', 'Siła cienia', 0, 150, '% · 100 = jak w systemie');
   } else if (w.rodzaj === 'linia') {

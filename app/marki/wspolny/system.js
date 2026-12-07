@@ -572,9 +572,18 @@ html,body{overflow:hidden;background:transparent}
         case 'zdjecie': {
           const ok = typeof w.plik === 'string' && OBRAZ.test(w.plik);
           if (w.pelne) return pelny(ok ? foto({ zdjecie: w.plik, kadr: w.kadr, format: p.format }) : '<div class="foto puste"></div>');
-          return blok('', `width:${sz}px;height:${wy}px;border-radius:${r}px;${ok ? `background:url('${cssUrl(w.plik)}') ${kadrPoz(w.kadr)}/cover no-repeat` : ''}`, ok ? '' : 'wl-pusty');
+          const gr = Math.max(0, Math.min(200, liczba(w.ramka, 0))), rk = gr ? `border:${gr}px solid ${kolorW(w.ramkaKolor) || 'var(--jasny)'};box-sizing:border-box;` : '';
+          return blok('', `width:${sz}px;height:${wy}px;border-radius:${r}px;${rk}${ok ? `background:url('${cssUrl(w.plik)}') ${kadrPoz(w.kadr)}/cover no-repeat` : ''}`, ok ? '' : 'wl-pusty');
         }
         case 'cien': return pelny(cien({ cien: w.sila }));
+        // znak wodny z liter (napisWTle) – jak w szablonach: wybór napisu, wielkość, kolor, krycie, położenie dowolne (także za kadrem)
+        case 'napis': {
+          if (!NW) return '';
+          const jasne = motyw === 'jasne', t = String(w.tresc || NW.teksty[0]).split('|').map(x => x.trim()).filter(Boolean);
+          const c = kolorW(w.kolor) || (jasne ? NW.kolorNaJasnym || k.ciemny : NW.kolor || k.jasny);
+          const wyr = ['left', 'center', 'right'].includes(w.wyr) ? w.wyr : 'left';
+          return blok(t.map(zwykly).join('<br>'), `font-family:var(--ft);font-weight:${NW.waga || 800};font-size:${Math.max(8, liczba(w.rozmiar, NW.rozmiar || 640))}px;line-height:.8;letter-spacing:-.05em;white-space:nowrap;text-align:${wyr};color:${c}`);
+        }
         case 'logo': {
           const m2 = ['ciemne', 'jasne', 'foto'].includes(w.motyw) ? w.motyw : motyw === 'jasne' ? 'jasne' : 'ciemne';
           const zn = ZNAKI_W.includes(w.wariant) ? w.wariant : 'podpis', h = Math.max(10, liczba(w.h, 80));
@@ -665,6 +674,8 @@ html,body{overflow:hidden;background:transparent}
           ...(k.akcentNaJasnym ? [['akcentNaJasnym', 'Akcent na jasnym']] : []), ...PALETA.map(x => [x.hex, x.nazwa || x.hex])],
         wypelnienia: [['', 'Kolor'], ...[['tloCiemne', 'Gradient ciemny'], ['tloJasne', 'Gradient jasny'], ['tloAkcent', 'Gradient akcentu']].filter(([g]) => Z[g])],
         znakWodny: LV.znakWodny || null, cta: sys.teksty.cta,
+        napisy: NW ? NW.teksty.map(t => [t, t.split('|').map(x => x.trim()).filter(Boolean).join(' / ')]) : [],
+        napis: NW ? { rozmiar: NW.rozmiar || 640, krycie: NW.krycie ?? 0.08, krycieNaJasnym: NW.krycieNaJasnym ?? 0.05 } : null,
       },
     };
     return window.MARKI[id];
