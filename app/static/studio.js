@@ -181,7 +181,7 @@ function stEditor() {
     <div class="st-body">
       <div class="st-form" id="stForm">${stForm()}</div>
       <div class="st-view"><div class="st-stage-wrap" id="stWrap"><div class="st-stage" id="stStage"></div><div class="st-drag ${d.typ === 'wlasny' ? 'wl' : ''}" id="stDrag"><div class="wl-box" id="wlBox"></div></div></div>
-        <div class="muted small st-dims">${f.w} × ${f.h} px${d.typ === 'wlasny' ? ' · kliknij element, przeciągnij, aby przesunąć · strzałki: 1 px, z Shift 10 px · Delete usuwa' : brandOf(d.brand).polaTypow[d.typ].includes('kadr') ? ' · przeciągnij zdjęcie, aby ustawić kadr' : ''}</div></div>
+        <div class="muted small st-dims">${f.w} × ${f.h} px${d.typ === 'wlasny' ? ' · kliknij element, przeciągnij, aby przesunąć · strzałki: 1 px, z Shift 10 px · Delete usuwa' : brandOf(d.brand).polaTypow[d.typ].includes('kadr') ? ' · przeciągnij zdjęcie, aby ustawić kadr' : ''}${brandOf(d.brand).napisWTle && brandOf(d.brand).polaTypow[d.typ].includes('wodny') ? ' · znak wodny: chwyć napis i przeciągnij (z Alt przesuwasz zdjęcie)' : ''}</div></div>
     </div></div>`;
 }
 
@@ -639,12 +639,22 @@ window.addEventListener('beforeunload', e => { if (route().name === 'studio' && 
 
 // przeciąganie zdjęcia na podglądzie ustawia kadr
 let stDragFrom = null, nwDrag = null;
-// znak wodny (napis w tle) przesuwany myszą, gdy w grafice zaznaczono „Przesuwaj znak wodny myszą”
+// znak wodny (napis w tle) przesuwa się myszą po całej grafice, także za krawędź: chwyt za sam napis
+// (albo gdziekolwiek, gdy zaznaczono „tylko znak wodny” lub szablon nie ma kadru zdjęcia)
+function stNwEl(e) {
+  const d = studio.cur, m = d && brandOf(d.brand);
+  if (!m?.napisWTle || !d.wodny || d.wodny === 'brak' || !m.polaTypow[d.typ]?.includes('wodny')) return null;
+  const el = !e.altKey && studio.frame?.contentDocument?.querySelector('.nw'); if (!el) return null;
+  const r = e.target.getBoundingClientRect(), sk = formatOf(d).w / r.width, b = el.getBoundingClientRect();
+  const px = (e.clientX - r.left) * sk, py = (e.clientY - r.top) * sk;
+  const trafiony = px >= b.left && px <= b.right && py >= b.top && py <= b.bottom;
+  return trafiony || d.wodnyMysz || !m.polaTypow[d.typ].includes('kadr') ? { sk } : null;
+}
 function stNwDown(e) {
-  const d = studio.cur, m = brandOf(d.brand), NW = m.napisWTle;
-  if (!NW || !d.wodnyMysz || !d.wodny || d.wodny === 'brak' || !m.polaTypow[d.typ]?.includes('wodny')) return false;
+  const t = stNwEl(e); if (!t) return false;
+  const d = studio.cur, NW = brandOf(d.brand).napisWTle;
   const [dx, dy] = NW.wyjscie || [-30, 40], gdzie = ['prawy-gora', 'lewy-gora', 'prawy-dol', 'lewy-dol', 'srodek'].includes(d.wodnyPoz) ? d.wodnyPoz : NW.pozycja || 'prawy-gora';
-  nwDrag = { x: e.clientX, y: e.clientY, sx: d.wodnyX ?? dx, sy: d.wodnyY ?? dy, skala: formatOf(d).w / e.target.clientWidth,
+  nwDrag = { x: e.clientX, y: e.clientY, sx: d.wodnyX ?? dx, sy: d.wodnyY ?? dy, skala: t.sk,
     kx: gdzie.startsWith('prawy') ? -1 : 1, ky: gdzie.endsWith('dol') ? -1 : 1, ruch: false };
   e.target.setPointerCapture(e.pointerId);
   return true;
@@ -660,15 +670,16 @@ document.addEventListener('pointermove', e => {
   if (wlDrag) { stWlMove(e); return; }
   if (nwDrag) {
     const s = nwDrag, d = studio.cur;
-    d.wodnyX = Math.max(-1200, Math.min(1200, Math.round(s.sx + s.kx * (e.clientX - s.x) * s.skala)));
-    d.wodnyY = Math.max(-1200, Math.min(1200, Math.round(s.sy + s.ky * (e.clientY - s.y) * s.skala)));
+    d.wodnyX = Math.max(-3000, Math.min(3000, Math.round(s.sx + s.kx * (e.clientX - s.x) * s.skala)));
+    d.wodnyY = Math.max(-3000, Math.min(3000, Math.round(s.sy + s.ky * (e.clientY - s.y) * s.skala)));
     s.ruch = true; stMarkDirty(); stPaint();
     return;
   }
-  if (!stDragFrom) return;
+  if (!stDragFrom) { if (e.target.id === 'stDrag' && !stWl()) e.target.style.cursor = stNwEl(e) ? 'move' : ''; return; }
   const s = stDragFrom;
   stSetKadr(s.k[0] - (e.clientX - s.x) / s.w * 100, s.k[1] - (e.clientY - s.y) / s.h * 100);
 });
+document.addEventListener('pointercancel', () => { if (nwDrag) { nwDrag = null; stRedrawForm(); } });
 document.addEventListener('pointerup', () => {
   stDragFrom = null;
   if (nwDrag) { const ruch = nwDrag.ruch; nwDrag = null; if (ruch) stRedrawForm(); }

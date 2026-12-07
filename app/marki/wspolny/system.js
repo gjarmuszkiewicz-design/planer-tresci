@@ -324,12 +324,12 @@
     logo: { label: 'Szerokość logo', typ: 'num', hint: 'px', min: 100, max: 900 },
     // znak wodny z liter – pola dostają tylko marki, których system ma „napisWTle”
     wodny: { label: 'Znak wodny', typ: 'select', hint: 'litery w tle', opcje: [['brak', 'Bez znaku wodnego']] },
-    wodnyMysz: { label: 'Przesuwaj znak wodny myszą na podglądzie', typ: 'check' },
+    wodnyMysz: { label: 'Przeciągaj na podglądzie tylko znak wodny (nie zdjęcie)', typ: 'check' },
     wodnyPoz: { label: 'Znak wodny · położenie', typ: 'select', opcje: [['', 'Jak w systemie'], ['prawy-gora', 'Prawy górny róg'], ['lewy-gora', 'Lewy górny róg'], ['prawy-dol', 'Prawy dolny róg'], ['lewy-dol', 'Lewy dolny róg'], ['srodek', 'Środek']] },
     wodnyRozmiar: { label: 'Znak wodny · wielkość', typ: 'num', hint: 'px · puste = jak w systemie', min: 100, max: 1600 },
     wodnyKrycie: { label: 'Znak wodny · widoczność', typ: 'num', hint: '% · puste = jak w systemie', min: 0, max: 60 },
-    wodnyX: { label: 'Znak wodny · odsunięcie w poziomie', typ: 'num', hint: 'px od krawędzi · minus = za kadr', min: -1200, max: 1200 },
-    wodnyY: { label: 'Znak wodny · odsunięcie w pionie', typ: 'num', hint: 'px od krawędzi · minus = za kadr', min: -1200, max: 1200 },
+    wodnyX: { label: 'Znak wodny · odsunięcie w poziomie', typ: 'num', hint: 'px od krawędzi · minus = za kadr · albo przeciągnij napis', min: -3000, max: 3000 },
+    wodnyY: { label: 'Znak wodny · odsunięcie w pionie', typ: 'num', hint: 'px od krawędzi · minus = za kadr · albo przeciągnij napis', min: -3000, max: 3000 },
   };
   const POLA_WODNEGO = ['wodny', 'wodnyMysz', 'wodnyPoz', 'wodnyRozmiar', 'wodnyKrycie', 'wodnyX', 'wodnyY'];
   const POLA_TYPOW = {
